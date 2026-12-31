@@ -528,15 +528,21 @@ def rotate():
     members = [m['user_email'] for m in get_calendar_members(cal_id)]
     first = request.form.get('first')
     k = members.index(first) if first in members else 0
+    days = {int(d) for d in request.form.getlist('wd') if d in '0123456'} or set(range(7))
+    dates, d = [], start
+    while len(dates) < count:
+        if d.weekday() in days:
+            dates.append(d)
+        d += timedelta(days=step if len(days) == 7 else 1)
     conn = get_db()
     name = conn.execute("SELECT name FROM calendars WHERE id=?", (cal_id,)).fetchone()['name']
     # старое невыполненное расписание с этой даты заменяется новым
     conn.execute("DELETE FROM shifts WHERE calendar_id=? AND completed=0 AND shift_date>=?",
                  (cal_id, str(start)))
-    for n in range(count):
+    for n, day in enumerate(dates):
         conn.execute("INSERT INTO shifts (calendar_id, title, note, shift_date, start_time, end_time, user_email, created_by) "
                      "VALUES (?, ?, '', ?, '', '', ?, ?)",
-                     (cal_id, name, str(start + timedelta(days=n * step)),
+                     (cal_id, name, str(day),
                       members[(k + n) % len(members)], user['email']))
     conn.commit()
     conn.close()

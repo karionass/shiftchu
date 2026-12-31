@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', function() {
             id: String(t.id),
             title: t.title,
             start: t.start,
-            color: t.completed == 1 ? "#28a745" : t.overdue ? "#dc3545" : "#007bff"
+            color: t.color
         }));
 
     // Инициализация календаря
@@ -20,6 +20,14 @@ document.addEventListener('DOMContentLoaded', function() {
             height: 'auto',
             editable: true,
             events: events,
+            firstDay: 1,
+            buttonText: { today: 'Сегодня' },
+            dateClick: function(info) {
+                const box = document.getElementById('addBox');
+                box.open = true;
+                box.querySelector('[name=shift_date]').value = info.dateStr;
+                box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            },
             eventDrop: async function(info) {
                 const taskId = info.event.id;
                 const newDate = info.event.startStr; 

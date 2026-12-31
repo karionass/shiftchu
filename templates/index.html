@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShiftChu</title>
 <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&display=swap&subset=cyrillic" rel="stylesheet"> 
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='board.css') }}">
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
 <script>
@@ -15,174 +15,94 @@
 </head>
 <body>
 <header>
-    <div class="header-container">
-        <h1 class="logo">ShiftChu — календарь смен</h1>
-        {% if user %}
-            <div class="user-info">Добро пожаловать, {{ user.name or user['email'] }}</div>
-        {% endif %}
-        <div class="menu-icon" onclick="toggleMenu()">☰</div>
-    </div>
+  <h1>ShiftChu</h1>
+  <nav>
+  {% if user %}<span>{{ user.name or user.email }}</span><a href="/profile">Профиль</a><a href="/faq">FAQ</a><a href="/logout">Выйти</a>{% endif %}
+  </nav>
 </header>
-
 <script src="https://derdere.github.io/site-pet/site-pet.js"></script>
-
-<div id="sideMenu" class="side-menu">
-    <a href="javascript:void(0)" class="close-btn" onclick="toggleMenu()">×</a>
-    <h2>Меню</h2>
-    <ul>
-        {% if user %}
-            <li><a href="/profile">Профиль</a></li>
-            <li><a href="/faq">FAQ</a></li>
-            <li><a href="/logout">Выйти</a></li>
-        {% else %}
-            <li><a href="/login" class="btn-google">Войти через Google</a></li>
-        {% endif %}
-    </ul>
-</div>
-
 <main>
-{% if user %}
-<section class="board">
-  <h2>Сегодня дежурят</h2>
-  <ul>
+{% if not user %}
+  <section class="card login"><h2>Кто сегодня дежурит?</h2><a class="btn" href="/login">Войти через Google</a></section>
+{% else %}
+  <section class="duty">
   {% for b in board %}
-    <li>
-      <b>{{ b.name }}</b>
-      {% set s = b.shift %}
+    {% set s = b.shift %}
+    <article class="card {% if s and s.shift_date < today %}late{% endif %}">
+      <h3>{{ b.name }}</h3>
       {% if s %}
-        <span>{{ s.user_email.split('@')[0] }}{% if s.shift_date < today %} (просрочено с {{ s.shift_date }}){% elif s.shift_date > today %} (следующий раз {{ s.shift_date }}){% endif %}</span>
-        <button type="button" class="btn-done" data-id="{{ s.id }}">Сделано</button>
+        <p class="who">{{ s.user_email.split('@')[0] }}</p>
+        <p>{% if s.shift_date == today %}сегодня{% elif s.shift_date < today %}просрочено с {{ s.shift_date }}{% else %}следующий раз {{ s.shift_date }}{% endif %}</p>
+        <button type="button" class="btn btn-done" data-id="{{ s.id }}">Сделано</button>
       {% else %}
-        <span>пока не назначено</span>
+        <p>Пока никто не назначен</p>
       {% endif %}
-    </li>
+    </article>
   {% endfor %}
-  </ul>
-</section>
-<div class="calendar-toolbar">
-    <div class="calendar-select-group">
-        <label for="calendarSelect">Календарь:</label>
-        <select id="calendarSelect" onchange="switchCalendar(this.value)">
-            {% for cal in calendars %}
-                <option value="{{ cal.id }}" {% if cal.id == selected_calendar_id %}selected{% endif %}>{{ cal.name }}</option>
-            {% endfor %}
-        </select>
-        <button type="button" class="small-btn" onclick="document.getElementById('newCalendarForm').classList.toggle('open')">+ Новый</button>
-    </div>
+  </section>
 
-    <div class="view-toggle">
-        <a href="/?calendar_id={{ selected_calendar_id }}&view=shared" class="toggle-btn {% if view_mode == 'shared' %}active{% endif %}">Общий</a>
-        <a href="/?calendar_id={{ selected_calendar_id }}&view=personal" class="toggle-btn {% if view_mode == 'personal' %}active{% endif %}">Мои смены</a>
-    </div>
-</div>
-
-<form id="newCalendarForm" class="inline-form" action="/calendars/create" method="post">
-    <input type="text" name="name" placeholder="Название нового календаря" required>
-    <button type="submit">Создать</button>
-</form>
-
-{% endif %}
-
-<form action="/add" method="post" class="task-form">
-    <input type="hidden" name="calendar_id" value="{{ selected_calendar_id }}">
-    <input type="text" name="title" placeholder="Что за смена?" required>
-    <input type="text" name="note" placeholder="Заметка">
-    <input type="date" name="shift_date">
-    <input type="time" name="start_time">
-    <input type="time" name="end_time">
-    {% if members and members|length > 1 %}
-    <select name="assignee">
-        {% for m in members %}
-            <option value="{{ m.user_email }}" {% if user and m.user_email == user.email %}selected{% endif %}>{{ m.user_email.split('@')[0] }}</option>
-        {% endfor %}
+  <div class="toolbar">
+    <select aria-label="Календарь" onchange="location.href='/?calendar_id='+this.value+'&view={{ view_mode }}'">
+      {% for cal in calendars %}<option value="{{ cal.id }}" {% if cal.id == selected_calendar_id %}selected{% endif %}>{{ cal.name }}</option>{% endfor %}
     </select>
-    {% endif %}
-    {% if user %}
-    <button type="submit">Добавить смену</button>
-    {% else %}
-    <div class="login-container">
-        <a href="/login" class="google-login-btn">Войти через Google</a>
-    </div>
-    {% endif %}
-</form>
+    <a class="btn {% if view_mode != 'shared' %}ghost{% endif %}" href="/?calendar_id={{ selected_calendar_id }}&view=shared">Общий</a>
+    <a class="btn {% if view_mode != 'personal' %}ghost{% endif %}" href="/?calendar_id={{ selected_calendar_id }}&view=personal">Мои смены</a>
+    <form action="/calendars/create" method="post"><input name="name" placeholder="Новый календарь" required><button class="btn ghost">Создать</button></form>
+  </div>
 
-{% if selected_calendar %}
-<form action="/rotate" method="post" class="task-form" onsubmit="return confirm('Невыполненные смены с этой даты будут заменены. Продолжить?')">
-  <b>Расписание по очереди: {{ selected_calendar.name }}</b>
-  <input type="hidden" name="calendar_id" value="{{ selected_calendar_id }}">
-  <label>с <input type="date" name="start" value="{{ today }}" required></label>
-  <label>первым <select name="first">{% for m in members %}<option value="{{ m.user_email }}">{{ m.user_email.split('@')[0] }}</option>{% endfor %}</select></label>
-  <label>раз в <input type="number" name="step" value="1" min="1" max="31"> дн.</label>
-  <label>смен <input type="number" name="count" value="14" min="1" max="60"></label>
-  <button type="submit">Составить</button>
-</form>
-{% endif %}
-
-<div class="main-layout">
-    {% if selected_calendar %}
-    <aside class="members-panel">
-        <div class="members-list">
-            <span class="members-label">Участники:</span>
-            {% for m in members %}
-                <span class="member-chip">{{ m.user_email.split('@')[0] }}{% if m.role == 'owner' %} (владелец){% endif %}</span>
-            {% endfor %}
-        </div>
-        <form class="inline-form invite-form" action="/calendars/{{ selected_calendar_id }}/invite" method="post">
-            <input type="email" name="email" placeholder="Пригласите по email" required>
-            <button type="submit">Пригласить</button>
+  <div class="layout">
+    <section class="card"><p>Нажмите на день, чтобы назначить дежурного.</p><div id="calendar"></div></section>
+    <aside>
+      <details class="card" id="addBox" open>
+        <summary>Назначить на день</summary>
+        <form action="/add" method="post" class="stack">
+          <input type="hidden" name="calendar_id" value="{{ selected_calendar_id }}">
+          <input name="title" value="{{ selected_calendar.name if selected_calendar }}" placeholder="Что за смена?" required>
+          <input type="date" name="shift_date" value="{{ today }}" required>
+          <select name="assignee">{% for m in members %}<option value="{{ m.user_email }}">{{ m.user_email.split('@')[0] }}</option>{% endfor %}</select>
+          <input name="note" placeholder="Заметка">
+          <button class="btn">Добавить</button>
         </form>
+      </details>
+      <details class="card">
+        <summary>Расписание по очереди</summary>
+        <form action="/rotate" method="post" class="stack" onsubmit="return confirm('Невыполненные смены с этой даты будут заменены. Продолжить?')">
+          <input type="hidden" name="calendar_id" value="{{ selected_calendar_id }}">
+          <label>Начиная с <input type="date" name="start" value="{{ today }}" required></label>
+          <label>Первым дежурит <select name="first">{% for m in members %}<option value="{{ m.user_email }}">{{ m.user_email.split('@')[0] }}</option>{% endfor %}</select></label>
+          <div class="days">{% for d in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}<label><input type="checkbox" name="wd" value="{{ loop.index0 }}" checked><span>{{ d }}</span></label>{% endfor %}</div>
+          <label>Раз в сколько дней (если выбраны все) <input type="number" name="step" value="1" min="1" max="31"></label>
+          <label>Сколько смен <input type="number" name="count" value="14" min="1" max="60"></label>
+          <button class="btn">Составить</button>
+        </form>
+      </details>
+      <section class="card">
+        <h3>Ближайшие смены</h3>
+        <ul>
+        {% for t in shifts|sort(attribute='shift_date') %}{% if loop.index <= 8 %}
+          <li><span><b>{{ t.title }}</b><br>{{ t.assignee.split('@')[0] }}, {{ t.shift_date }}</span>
+            <span><button type="button" class="btn btn-done" data-id="{{ t.id }}" aria-label="Сделано">✓</button> <button type="button" class="btn ghost btn-delete" data-id="{{ t.id }}" aria-label="Удалить">✕</button></span></li>
+        {% endif %}{% else %}<li>Смен пока нет</li>{% endfor %}
+        </ul>
+      </section>
+      <section class="card">
+        <h3>Участники</h3>
+        <p>{% for m in members %}{{ m.user_email.split('@')[0] }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+        <form action="/calendars/{{ selected_calendar_id }}/invite" method="post" class="stack"><input type="email" name="email" placeholder="Gmail соседа" required><button class="btn">Пригласить</button></form>
+      </section>
     </aside>
-    {% endif %}
+  </div>
 
-    <div class="tasks-container">
-        <h2 onclick="toggleTasks()">Смены <span id="toggle-arrow">▼</span></h2>
-        <div class="tasks-body" id="task-list">
-            {% if shifts %}
-                <ul>
-                    {% for t in shifts %}
-                    <li>
-                        <div class="task-info">
-                            <b>{{ t['title'] }}</b>{% if view_mode == 'shared' %} — {{ t['assignee'].split('@')[0] }}{% endif %}
-                            (до {{ t['shift_date'] or "без даты" }}{% if t['start_time'] %}, {{ t['start_time'] }}{% endif %})
-                        </div>
-                        <div class="task-actions">
-                            <a href="#" class="btn-done" data-id="{{ t['id'] }}">
-                                ✓
-                            </a>
-                            <a href="/edit/{{ t['id'] }}" class="btn-edit">✎</a>
-                            <a href="#" class="btn-delete" data-id="{{ t['id'] }}">✕</a>
-                        </div>
-                    </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p>Нет смен</p>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="center-content">
-        <div id="calendar">
-        </div>
-    </div>
-</div>
-
-
-{% if history %}
-<section class="board">
-  <h2>Что уже сделано</h2>
-  <ul>
-  {% for d in history %}
-    <li>
-      <b>{{ d.cal }}: {{ d.done_note or d.title }}</b>
-      <span>{{ (d.done_by or d.user_email).split('@')[0] }}, {{ d.done_at or d.shift_date }}</span>
-      <button type="button" class="btn-undo" data-id="{{ d.id }}">Отменить</button>
-    </li>
-  {% endfor %}
-  </ul>
-</section>
+  <section class="card">
+    <h3>Что уже сделано</h3>
+    <ul>
+    {% for d in history %}
+      <li><span><b>{{ d.done_note or d.title }}</b><br>{{ d.cal }}, {{ (d.done_by or d.user_email).split('@')[0] }}, {{ d.done_at }}</span>
+        <button type="button" class="btn ghost btn-undo" data-id="{{ d.id }}">Отменить</button></li>
+    {% else %}<li>Здесь появятся отметки, например «тефтели»</li>{% endfor %}
+    </ul>
+  </section>
 {% endif %}
-
 <div id="taskModal" class="modal">
     <div class="modal-content">
         <span class="close" id="closeModal">&times;</span>
@@ -207,15 +127,5 @@
 
 </main>
 
-<footer></footer>
-<script>
-function toggleMenu() {
-    document.getElementById("sideMenu").classList.toggle("open");
-}
-function switchCalendar(calId) {
-    const view = "{{ view_mode }}";
-    window.location.href = `/?calendar_id=${calId}&view=${view}`;
-}
-</script>
 </body>
 </html>
