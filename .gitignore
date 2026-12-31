@@ -1,0 +1,4 @@
+.env
+client_secret.json
+tasks.db
+flask_session/
